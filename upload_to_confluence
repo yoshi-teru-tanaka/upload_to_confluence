@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# 複数のファイル（HTML / Markdown）を、それぞれ個別に Confluence へアップロードする。
+#
+#   upload_to_confluence [オプション...] URL ファイル1 ファイル2 ...
+#
+# 呼び出したときのカレントディレクトリから見たファイルのパス（相対パスでも可）を絶対パスにしてから、
+# プロジェクトのフォルダへ移動し、ファイルごとに次を実行する。
+#
+#   uv run python upload_to_confluence.py URL ファイル1の絶対パス
+#   uv run python upload_to_confluence.py URL ファイル2の絶対パス
+#
+# オプション: "-" で始まる引数（例: --dry-run, --run-scripts）は、値を取らないものに限り、
+#             そのまま各ファイルの実行に渡す。
+#
+# 環境変数: UPLOAD_SCRIPT で呼び出す Python スクリプトを変更できる（既定: upload_to_confluence.py）。
+
+set -u
+
+PROJECT_DIR="/home/tanaka/admin/confluence_upload"
+UPLOAD_SCRIPT="${UPLOAD_SCRIPT:-upload_to_confluence.py}"
+
+usage() {
+    echo "使い方: $(basename "$0") [オプション...] URL ファイル1 [ファイル2 ...]" >&2
+    echo "  例: $(basename "$0") https://xxx.atlassian.net/wiki/spaces/XX/pages/123/title a.md ../b.html" >&2
+}
+
+options=()
+positional=()
+for arg in "$@"; do
+    case "$arg" in
+        -h|--help) usage; exit 0 ;;
+        -*) options+=("$arg") ;;
+        *) positional+=("$arg") ;;
+    esac
+done
+
+if [ "${#positional[@]}" -lt 2 ]; then
+    usage
+    exit 2
+fi
+
+url="${positional[0]}"
+files=("${positional[@]:1}")
+
+# 1. cd する前（呼び出し元のカレントディレクトリ基準）に、すべてのファイルを絶対パスにする。
+#    1つでも存在しなければ、何も実行せずに終了する。
+abs_files=()
+missing=0
+for f in "${files[@]}"; do
+    if [ ! -f "$f" ]; then
+        echo "[エラー] ファイルが見つかりません: $f" >&2
+        missing=1
+        continue
+    fi
+    abs_files+=("$(realpath -- "$f")")
+done
+if [ "$missing" -ne 0 ]; then
+    exit 1
+fi
+
+# 2. プロジェクトのフォルダへ移動
+if ! cd "$PROJECT_DIR"; then
+    echo "[エラー] プロジェクトのフォルダへ移動できません: $PROJECT_DIR" >&2
+    exit 1
+fi
+
+# 3. ファイルごとに個別に実行する。失敗しても残りのファイルは続行し、最後にまとめて報告する。
+failed=()
+for abs in "${abs_files[@]}"; do
+    echo "=== $abs"
+    if ! uv run python "$UPLOAD_SCRIPT" "${options[@]}" "$url" "$abs"; then
+        failed+=("$abs")
+    fi
+done
+
+echo
+echo "完了: ${#abs_files[@]} 件中 $(( ${#abs_files[@]} - ${#failed[@]} )) 件 成功"
+if [ "${#failed[@]}" -gt 0 ]; then
+    echo "失敗したファイル:" >&2
+    printf '  %s\n' "${failed[@]}" >&2
+    exit 1
+fi

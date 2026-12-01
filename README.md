@@ -1,4 +1,4 @@
-# confluence-upload
+# upload to confluence
 
 HTML / Markdown を、Confluence Cloud の親ページ・フォルダ配下に子ページとして作成・反映する。
 

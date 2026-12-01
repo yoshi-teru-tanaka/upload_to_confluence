@@ -1,0 +1,16 @@
+[project]
+name = "confluence-upload"
+version = "0.1.0"
+description = "HTML / Markdown を Confluence Cloud の親ページ・フォルダ配下に子ページとして作成・反映する"
+readme = "README.md"
+# `X | None` などの型注釈を実行時に評価するため 3.10 以上が必要
+requires-python = ">=3.10"
+dependencies = [
+    "beautifulsoup4>=4.12",  # HTML の解析・変換（CSS セレクタ用の soupsieve も同時に入る）
+    "requests>=2.31",        # Confluence REST API
+    "markdown>=3.5",         # Markdown → HTML（--dry-run や .md のアップロード）
+]
+
+# アプリケーション用のプロジェクトのため、パッケージとしてはビルド・インストールしない
+[tool.uv]
+package = false
