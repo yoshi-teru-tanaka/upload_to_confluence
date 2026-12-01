@@ -39,8 +39,8 @@ pipx install uv        # または: pip install --user uv
 ### プロジェクトの環境構築
 
 ```
-uv sync                                    # .venv を作成し、依存ライブラリ（pyproject.toml / uv.lock）を入れる
-npm install mermaid                        # Markdown 内の Mermaid を図にするために使う mermaid.js を入れる（下記）
+uv sync               # .venv を作成し、依存ライブラリ（pyproject.toml / uv.lock）を入れる
+npm install mermaid   # Markdown 内の Mermaid を図にするために使う mermaid.js を入れる（下記）
 ```
 
 ### mermaid.js の取得方法（`npm install mermaid`）
