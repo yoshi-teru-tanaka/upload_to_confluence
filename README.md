@@ -124,6 +124,7 @@ uv run python upload_to_confluence.py <親ページ/フォルダのURL> <ファ�
 
 シェルスクリプト [upload_to_confluence](upload_to_confluence)（拡張子なし）を使うと、複数のファイルを、
 それぞれ個別にアップロードできる。
+但し、下記コマンド内の`PROJECT_DIR = このプロジェクトフォルダ`を設定してください。
 
 ```
 ./upload_to_confluence <親ページ/フォルダのURL> <ファイル1> <ファイル2> ...

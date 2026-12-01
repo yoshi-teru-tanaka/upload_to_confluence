@@ -1,10 +1,9 @@
 # upload to confluence（Windows 11 用）
 
 HTML / Markdown を、Confluence Cloud の親ページ・フォルダ配下に子ページとして作成・反映する。
-Linux / WSL 向けの手順は [README.md](README.md) を参照。
 
-> **この手順は Windows 上では実行確認していない**（作成・確認は Linux 環境）。
-> コマンドは公式ドキュメントの標準的な方法に沿って書いている。動かないときは「困ったとき」を参照。
+詳細説明は [README.md](README.md) を参照。
+Linux / WSL 向けの手順は [README.md](README.md) を参照。
 
 以降のコマンドは、**PowerShell**（Windows Terminal で開く「PowerShell」）で実行する。管理者権限は不要。
 
@@ -151,6 +150,7 @@ uv run python upload_to_confluence.py "https://xxx.atlassian.net/wiki/spaces/XX/
 
 PowerShell 用のスクリプト [upload_to_confluence.ps1](upload_to_confluence.ps1) を使うと、複数のファイルを、
 それぞれ個別にアップロードできる（Linux / WSL 用の `upload_to_confluence` と同等の処理）。
+但し、下記コマンド内の`$ProjectDir = このプロジェクトフォルダ`を設定してください。
 
 ```powershell
 .\upload_to_confluence.ps1 <親ページ/フォルダのURL> <ファイル1> <ファイル2> ...
