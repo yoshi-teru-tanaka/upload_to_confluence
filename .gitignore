@@ -1,5 +1,11 @@
-backup
-.venv
+*~
+
+backup/
+.venv/
+node_modules/
+sample/
+__pycache__/
+
 makefile
 package-lock.json
 package.json
