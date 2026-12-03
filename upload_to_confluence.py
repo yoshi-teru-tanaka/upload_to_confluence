@@ -1582,9 +1582,14 @@ def html_to_storage_format(
 
     # Mermaid のコードブロックは、図として描画してPNGで添付する（描画できなければコードのまま残す）
     with tempfile.TemporaryDirectory() as mermaid_tmp:
-        for code in container.find_all("code"):
-            if not any(str(c).lower() in ("language-mermaid", "mermaid") for c in (code.get("class") or [])):
-                continue
+        # Markdown由来の <pre><code class="language-mermaid"> と、HTML由来の <pre class="mermaid">（mermaid.js 実行前）の両方を対象にする
+        def is_mermaid_source(el: Tag) -> bool:
+            classes = [str(c).lower() for c in (el.get("class") or [])]
+            if el.name == "code":
+                return "language-mermaid" in classes or "mermaid" in classes
+            return el.name in ("pre", "div") and "mermaid" in classes and el.find("svg") is None
+
+        for code in [el for el in container.find_all(["code", "pre", "div"]) if is_mermaid_source(el)]:
             source = code.get_text()
             digest = hashlib.sha1(source.encode("utf-8")).hexdigest()[:10]
             name = f"mermaid_{digest}.png"
