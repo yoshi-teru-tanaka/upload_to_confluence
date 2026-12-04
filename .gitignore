@@ -2,6 +2,7 @@
 
 backup/
 .venv/
+.obsidian/
 node_modules/
 sample/
 __pycache__/
