@@ -342,6 +342,20 @@ def remove_excluded_sections(container: Tag) -> list[str]:
     return removed
 
 
+def remove_table_of_contents(container: Tag) -> int:
+    """目次（サイドバーの aside / nav で、内部リンク（#...）だけでできているもの）を削除する。削除した数を返す。
+    Confluence では目次マクロや見出しで代替できるため、アップロードしない"""
+    removed = 0
+    for el in list(container.find_all(["aside", "nav"])):
+        if el.parent is None:
+            continue
+        links = el.find_all("a")
+        if len(links) >= 3 and all(str(a.get("href", "")).startswith("#") for a in links):
+            el.decompose()
+            removed += 1
+    return removed
+
+
 def convert_captions_to_paragraphs(soup: BeautifulSoup) -> None:
     """<caption>（表の見出し）は Confluence で扱えないため、表の直前の段落にする"""
     for caption in soup.find_all("caption"):
@@ -1001,6 +1015,13 @@ def inline_stylesheet(soup: BeautifulSoup, container: Tag, css: str) -> None:
             wrap_contents(soup, el, fg=fg, bold=bold)
             continue
 
+        # ページ全体を包む本文コンテナ（main / article、または大見出しを含む要素）は、枠の表にしない
+        if el.name in BLOCK_TAGS_WITH_BG_TABLE and (
+            el.name in ("main", "article") or (el.name != "details" and (bg or boxed) and el.find(["h1", "h2"]))
+        ):
+            wrap_contents(soup, el, fg=fg, bold=bold)
+            continue
+
         # details は後で展開マクロ（それ自体が枠を持つ）になるため、表では包まない
         if el.name in BLOCK_TAGS_WITH_BG_TABLE and el.name != "details" and (bg or boxed):
             # 背景色つき・罫線で囲んだブロックは 1セルの表に載せて再現する
@@ -1152,6 +1173,7 @@ def wrap_in_layout_sections(soup: BeautifulSoup, container: Tag) -> None:
 TABLE_TOTAL_WIDTH_PX = 760  # Confluence の標準本文幅（固定幅レイアウト）
 TABLE_PX_PER_UNIT = 7.5  # 表示幅1単位（半角1文字）あたりの px（14px フォントの目安）
 TABLE_CELL_PADDING_PX = 20  # セルの左右余白と罫線の目安
+TABLE_WRAPPER_PADDING_PX = 30  # ボックス用ラッパ表の内側に置く表から差し引く、1段あたりの幅（セル余白・罫線の目安）
 TABLE_MIN_COL_PX = 56
 TABLE_MAX_MIN_COL_PX = 110  # 列ごとの最小幅の上限（長文列でも最小幅は広げすぎない）  # これより狭いと数字や見出しが読みにくい
 
@@ -1190,11 +1212,22 @@ def allocate_column_widths(weights: list[float], total: int, mins: list[int]) ->
     return result
 
 
+def is_single_cell_table(table: Tag) -> bool:
+    """背景色・枠を再現するための1セルだけの表（ボックス用ラッパ）かどうか"""
+    rows = [tr for tr in table.find_all("tr") if tr.find_parent("table") is table]
+    return len(rows) == 1 and len(rows[0].find_all(["td", "th"], recursive=False)) == 1
+
+
 def adjust_table_column_widths(soup: BeautifulSoup, container: Tag) -> None:
     """各列の最長テキスト（表示幅）の比率に応じて、表の列幅を colgroup で指定する"""
     for table in container.find_all("table"):
-        if table.find_parent(["td", "th"]) or table.find("colgroup"):
-            continue  # 入れ子の表・既に列幅指定のある表は対象外
+        if table.find("colgroup"):
+            continue  # 既に列幅指定のある表は対象外
+        # 祖先が1セルのボックス用ラッパ表だけなら、通常の表として扱う（その分、使える幅は狭くなる）
+        ancestors = [a for a in table.find_parents("table")]
+        if any(not is_single_cell_table(a) for a in ancestors):
+            continue  # 複数セルの表の中に入れ子になった表は対象外
+        available = TABLE_TOTAL_WIDTH_PX - TABLE_WRAPPER_PADDING_PX * len(ancestors)
         rows = [tr for tr in table.find_all("tr") if tr.find_parent("table") is table]
         if not rows:
             continue
@@ -1233,8 +1266,8 @@ def adjust_table_column_widths(soup: BeautifulSoup, container: Tag) -> None:
         natural_cols = [w * TABLE_PX_PER_UNIT + TABLE_CELL_PADDING_PX for w in weights]
         mins = [max(TABLE_MIN_COL_PX, min(round(nc), TABLE_MAX_MIN_COL_PX)) for nc in natural_cols]
         # 表全体の幅: 自然な幅。ただし本文幅(760px)を超えず、最小幅の合計は下回らない
-        total = max(sum(mins), min(TABLE_TOTAL_WIDTH_PX, round(sum(natural_cols))))
-        total = min(total, TABLE_TOTAL_WIDTH_PX)
+        total = max(sum(mins), min(available, round(sum(natural_cols))))
+        total = min(total, available)
         widths = allocate_column_widths(weights, total, mins)
         colgroup = soup.new_tag("colgroup")
         for w in widths:
@@ -1571,6 +1604,8 @@ def html_to_storage_format(
 
     for removed_title in remove_excluded_sections(container):
         print(f"[除外] 章 '{removed_title}' はアップロードしません")
+    if remove_table_of_contents(container):
+        print("[除外] 目次はアップロードしません")
 
     def upload(path: Path, name: str) -> None:
         if dry_run:
